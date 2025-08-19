@@ -1,0 +1,279 @@
+{
+  "name": "n8n_workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        144
+      ],
+      "id": "156a5e89-4a2e-40e4-847d-1542c12d1c22",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,ripple&vs_currencies=usd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -800,
+        144
+      ],
+      "id": "dea51357-d651-48fb-b59a-04d7cf1028cf",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1LIHtC_VYANYY90MsaPtWDcoxokyB4K5YIMUO01_E1pA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Crypto Prices sheet",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Coin": "={{$json[\"Coin\"]}}",
+            "Price": "={{$json[\"Price\"]}}",
+            "Status": "={{$json[\"Status\"]}}",
+            "Time": "={{$json[\"Time\"]}}"
+          },
+          "matchingColumns": [
+            "Price"
+          ],
+          "schema": [
+            {
+              "id": "Coin",
+              "displayName": "Coin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price",
+              "displayName": "Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        240
+      ],
+      "id": "c440a631-f197-4173-8469-22f6f1a0d601",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "35vwe1TEQtlmf3XO",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.error || $json.statusCode >= 400) {\n  return [{\n    json: {\n      Coin: \"Error\",\n      Price: \"N/A\",\n      Status: \"Error\",\n      Time: new Date().toISOString()\n    }\n  }];\n}\n\nconst coins = $json;\n\nif (!coins || Object.keys(coins).length === 0) {\n  return [{\n    json: {\n      Coin: \"Error\",\n      Price: \"N/A\",\n      Status: \"Error\",\n      Time: new Date().toISOString()\n    }\n  }];\n}\n\nreturn Object.keys(coins).map(key => {\n  return {\n    json: {\n      Coin: key,\n      Price: coins[key]?.usd,\n      Status: \"Success\",\n      Time: new Date().toISOString()\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        144
+      ],
+      "id": "6a502bed-f4eb-454f-8aac-ccfaa7d39259",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "295eece8-a1d0-4f68-af61-15553e677d64",
+              "leftValue": "={{$json[\"Status\"].includes(\"Error\")}}",
+              "rightValue": "={{$json[\"Status\"].includes(\"Error\")}}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -288,
+        144
+      ],
+      "id": "8b431347-b1d9-4cf3-908f-97bc412cf48b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "ayaakhaled4356@gmail.com",
+        "subject": "=[Crypto Tracker] Error - {{$json[\"Status\"]}} at {{$json[\"Time\"]}}",
+        "emailType": "text",
+        "message": "=An error occurred while fetching data from the API. Coin: {{$json[\"Coin\"]}} Message: {{$json[\"Price\"] || \"N/A\"}} Time: {{$json[\"Time\"]}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        48,
+        16
+      ],
+      "id": "316a372c-0b16-4910-bd72-06b7b8bb5713",
+      "name": "Send a message",
+      "webhookId": "e2823c6b-4c43-48fb-a8dd-8313c737a274",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Nlluk3gl1QKAc1UV",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {
+    "Schedule Trigger": [
+      {
+        "json": {
+          "timestamp": "2025-08-17T22:05:33.347-04:00",
+          "Readable date": "August 17th 2025, 10:05:33 pm",
+          "Readable time": "10:05:33 pm",
+          "Day of week": "Sunday",
+          "Year": "2025",
+          "Month": "August",
+          "Day of month": "17",
+          "Hour": "22",
+          "Minute": "05",
+          "Second": "33",
+          "Timezone": "America/New_York (UTC-04:00)"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "40c999f7-5d2b-4683-ae35-cba29d58612b",
+  "meta": {
+    "instanceId": "4bcee6f1f3de0f230f03d1413ae167e758123b76540c5647c8a183ad085836e3"
+  },
+  "id": "EYlEaDlzJHFrdkUD",
+  "tags": []
+}
